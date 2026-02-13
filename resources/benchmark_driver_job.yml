@@ -1,0 +1,30 @@
+resources:
+  jobs:
+    benchmark_driver:
+      name: benchmark-driver
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: run_benchmarks
+          notebook_task:
+            notebook_path: ../src/notebooks/benchmark_driver.py
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+              secrets_scope: ${var.secrets_scope}
+              stream_name: ${var.stream_name}
+              consumer_name: ${var.consumer_name}
+              source_volume_base: ${var.source_volume_path}
+              s3_bucket: ${var.s3_bucket_name}
+              s3_prefix: "benchmark-uploads/"
+              rtm_job_id: "${resources.jobs.rtm_streaming_benchmark.id}"
+              microbatch_job_id: "${resources.jobs.microbatch_streaming_benchmark.id}"
+              aws_region: ${var.aws_region}
+              rtm_table_name: ${var.rtm_table_name}
+              microbatch_table_name: ${var.microbatch_table_name}
+              zerobus_server_endpoint: ${var.zerobus_server_endpoint}
+              workspace_url: ${var.workspace_url}
+          environment_key: serverless
+      environments:
+        - environment_key: serverless
+          spec:
+            client: "3"

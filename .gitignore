@@ -1,0 +1,44 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.egg
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Environment secrets
+.env
+
+# Generated protobuf code
+*_pb2.py
+*_pb2_grpc.py
+
+# Generated test PDFs
+benchmark/sample_pdfs/*.pdf
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Databricks
+.databricks/
+
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+
+# Claude artifacts
+CLAUDE.md
+BENCHMARK_PLAN.md
+FAQ.md

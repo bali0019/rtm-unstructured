@@ -1,0 +1,36 @@
+resources:
+  jobs:
+    rtm_streaming_benchmark:
+      name: rtm-streaming-benchmark
+      max_concurrent_runs: 4
+      tasks:
+        - task_key: rtm_streaming
+          notebook_task:
+            notebook_path: ../src/notebooks/rtm_streaming.py
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+              stream_name: ${var.stream_name}
+              consumer_name: ${var.consumer_name}
+              aws_region: ${var.aws_region}
+              source_volume_path: ${var.source_volume_path}
+              checkpoint_base_path: ${var.checkpoint_base_path}
+              rtm_table_name: ${var.rtm_table_name}
+              secrets_scope: ${var.secrets_scope}
+              zerobus_server_endpoint: ${var.zerobus_server_endpoint}
+              workspace_url: ${var.workspace_url}
+          new_cluster:
+            spark_version: "17.3.x-scala2.13"
+            node_type_id: "i3.xlarge"
+            driver_node_type_id: "i3.xlarge"
+            num_workers: 1
+            data_security_mode: "SINGLE_USER"
+            single_user_name: "your-user@example.com"
+            runtime_engine: "STANDARD"
+            aws_attributes:
+              availability: "ON_DEMAND"
+              zone_id: "us-east-1a"
+            spark_conf:
+              spark.databricks.streaming.realTimeMode.enabled: "true"
+              spark.sql.execution.arrow.maxRecordsPerBatch: "1"
+              spark.sql.execution.sortBeforeRepartition: "false"

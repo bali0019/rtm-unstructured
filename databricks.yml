@@ -1,0 +1,52 @@
+bundle:
+  name: rtm-unstructured
+
+variables:
+  catalog:
+    description: "Unity Catalog name"
+  schema:
+    description: "Schema name within the catalog"
+  stream_name:
+    description: "Kinesis stream name"
+  aws_region:
+    description: "AWS region"
+    default: "us-east-1"
+  consumer_name:
+    description: "Kinesis EFO consumer name"
+  source_volume_path:
+    description: "UC Volume path for source PDFs (e.g. /Volumes/catalog/schema/volume)"
+  checkpoint_base_path:
+    description: "Base path for streaming checkpoints"
+  rtm_table_name:
+    description: "Delta table name for RTM pipeline output"
+    default: "parsed_pdfs_rtm_v2"
+  microbatch_table_name:
+    description: "Delta table name for microbatch pipeline output"
+    default: "parsed_pdfs_microbatch_v2"
+  secrets_scope:
+    description: "Databricks secrets scope for credentials"
+  zerobus_server_endpoint:
+    description: "Zerobus server endpoint"
+  workspace_url:
+    description: "Databricks workspace URL"
+  s3_bucket_name:
+    description: "S3 bucket name for PDF uploads"
+
+include:
+  - resources/*.yml
+
+targets:
+  dev:
+    default: true
+    # workspace host is resolved from your Databricks CLI profile
+    variables:
+      catalog: "my_catalog"
+      schema: "rtm_benchmark"
+      stream_name: "rtm-benchmark-stream"
+      consumer_name: "databricks-consumer"
+      source_volume_path: "/Volumes/my_catalog/rtm_benchmark/benchmark_pdfs"
+      checkpoint_base_path: "/Volumes/my_catalog/rtm_benchmark/benchmark_pdfs/_checkpoints"
+      secrets_scope: "rtm-benchmark-scope"
+      workspace_url: "https://<workspace-host>.cloud.databricks.com"
+      zerobus_server_endpoint: "<workspace-id>.zerobus.<region>.cloud.databricks.com"
+      s3_bucket_name: "my-benchmark-pdfs-bucket"

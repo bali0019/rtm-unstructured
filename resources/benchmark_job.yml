@@ -1,0 +1,20 @@
+resources:
+  jobs:
+    benchmark_analysis:
+      name: benchmark-analysis
+      max_concurrent_runs: 1
+      tasks:
+        - task_key: benchmark_results
+          notebook_task:
+            notebook_path: ../src/notebooks/benchmark_results.py
+
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+              rtm_table_name: ${var.rtm_table_name}
+              microbatch_table_name: ${var.microbatch_table_name}
+          environment_key: serverless
+      environments:
+        - environment_key: serverless
+          spec:
+            client: "3"

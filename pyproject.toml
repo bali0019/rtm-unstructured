@@ -1,0 +1,38 @@
+[project]
+name = "rtm-unstructured"
+version = "0.1.0"
+description = "RTM vs Microbatch benchmark for unstructured PDF processing on Databricks"
+requires-python = ">=3.9"
+dependencies = [
+    "boto3>=1.34.0",
+    "botocore>=1.34.0",
+    "python-dotenv>=1.0.0",
+    "reportlab>=4.0.0",
+    "protobuf==6.31.1",
+    "grpcio-tools>=1.60.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0.0",
+    "black>=24.0.0",
+    "ruff>=0.4.0",
+]
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.black]
+line-length = 100
+target-version = ["py39"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

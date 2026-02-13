@@ -1,0 +1,26 @@
+resources:
+  jobs:
+    microbatch_streaming_benchmark:
+      name: microbatch-streaming-benchmark
+      max_concurrent_runs: 4
+      tasks:
+        - task_key: microbatch_streaming
+          notebook_task:
+            notebook_path: ../src/notebooks/microbatch_streaming.py
+            base_parameters:
+              catalog: ${var.catalog}
+              schema: ${var.schema}
+              source_volume_path: ${var.source_volume_path}
+              checkpoint_base_path: ${var.checkpoint_base_path}
+              microbatch_table_name: ${var.microbatch_table_name}
+          new_cluster:
+            spark_version: "17.3.x-scala2.13"
+            node_type_id: "i3.xlarge"
+            driver_node_type_id: "i3.xlarge"
+            num_workers: 1
+            data_security_mode: "SINGLE_USER"
+            single_user_name: "your-user@example.com"
+            runtime_engine: "STANDARD"
+            aws_attributes:
+              availability: "ON_DEMAND"
+              zone_id: "us-east-1a"
