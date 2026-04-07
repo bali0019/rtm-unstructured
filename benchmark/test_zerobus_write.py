@@ -166,10 +166,9 @@ def main():
                 processing_timestamp=data["processing_timestamp"],
                 parsed_doc=data["parsed_doc"],
             )
-            ack = stream.ingest_record(record)
-            ack.wait_for_ack()
+            stream.ingest_record(record)
             ingested += 1
-            print(f"  Record {i}/3 ingested + ACK received")
+            print(f"  Record {i}/3 ingested")
         except Exception as e:
             print(f"  Record {i}/3 FAILED: {e}")
             import traceback

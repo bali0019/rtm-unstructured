@@ -67,6 +67,7 @@ aws_access_key = dbutils.secrets.get(secrets_scope, "aws_access_key")
 aws_secret_key = dbutils.secrets.get(secrets_scope, "aws_secret_key")
 zerobus_client_id = dbutils.secrets.get(secrets_scope, "client_id")
 zerobus_client_secret = dbutils.secrets.get(secrets_scope, "client_secret")
+sp_application_id = dbutils.secrets.get(secrets_scope, "sp_application_id")
 
 # COMMAND ----------
 
@@ -90,7 +91,8 @@ COMMENT 'Parsed PDF documents from RTM pipeline'
 
 # Zerobus SDK OAuth requires explicit table-level SELECT + MODIFY grants.
 # These are lost when the table is dropped and recreated, so re-grant every run.
-spark.sql(f"GRANT SELECT, MODIFY ON TABLE {table_name} TO `{zerobus_client_id}`")
+# GRANTs use the SP applicationId (UUID), not the OAuth client_id.
+spark.sql(f"GRANT SELECT, MODIFY ON TABLE {table_name} TO `{sp_application_id}`")
 
 print(f"Target table ready: {table_name}")
 
@@ -371,45 +373,62 @@ class ZerobusWriter:
         print("Zerobus stream recreated successfully")
 
     def process(self, row):
-        """Process each event and ingest to Delta using Zerobus."""
-        try:
-            import time
+        """Process each event and ingest to Delta using Zerobus.
 
-            processing_timestamp_micros = int(time.time() * 1_000_000)
+        Retries up to 3 times with exponential backoff. On final failure,
+        raises to let Spark retry the micro-batch (prevents silent data loss).
 
-            record = self.parsed_pdfs_rtm_simple_v1(
-                uc_file_path=row.uc_file_path,
-                sequence_number=row.sequence_number,
-                partition_key=row.partition_key,
-                processing_timestamp=processing_timestamp_micros,
-                parsed_doc=row.parsed_doc or "",
-            )
+        NOTE: Spark micro-batch retry re-processes ALL rows in the batch,
+        including already-ingested ones. This can cause duplicates until
+        dedup is implemented (see FUTURE_IMPROVEMENTS.md #4).
+        """
+        import time
 
+        max_retries = 3
+        attempt = 0
+
+        while attempt < max_retries:
+            attempt += 1
             try:
-                ack = self.stream.ingest_record(record)
-                ack.wait_for_ack()
+                processing_timestamp_micros = int(time.time() * 1_000_000)
+                record = self.parsed_pdfs_rtm_simple_v1(
+                    uc_file_path=row.uc_file_path,
+                    sequence_number=row.sequence_number,
+                    partition_key=row.partition_key,
+                    processing_timestamp=processing_timestamp_micros,
+                    parsed_doc=row.parsed_doc or "",
+                )
+
+                self.stream.ingest_record(record)
                 self.record_count += 1
-            except Exception as ingest_error:
-                error_str = str(ingest_error)
-                if "401" in error_str or "Unauthorized" in error_str or "OAuth" in error_str:
-                    print(f"OAuth token expired, recreating stream for row {row.sequence_number}")
+                return  # success
+
+            except Exception as e:
+                error_str = str(e)
+                is_oauth = "401" in error_str or "Unauthorized" in error_str or "OAuth" in error_str
+
+                if is_oauth:
+                    print(f"OAuth token expired (attempt {attempt}/{max_retries}), "
+                          f"recreating stream for row {row.sequence_number}: {type(e).__name__}: {e}")
                     self._recreate_stream()
-                    ack = self.stream.ingest_record(record)
-                    ack.wait_for_ack()
-                    self.record_count += 1
+                    attempt -= 1  # OAuth recovery doesn't consume retry budget
+                elif attempt < max_retries:
+                    backoff = 0.5 * (2 ** (attempt - 1))  # 0.5s, 1.0s
+                    print(f"Ingest failed (attempt {attempt}/{max_retries}), "
+                          f"retrying in {backoff}s for row {row.sequence_number}: {type(e).__name__}: {e}")
+                    time.sleep(backoff)
                 else:
-                    raise
-
-        except Exception as e:
-            print(f"Error processing row {row.sequence_number}: {e}")
-            import traceback
-
-            traceback.print_exc()
+                    print(f"Ingest failed after {max_retries} attempts for row "
+                          f"{row.sequence_number}: {type(e).__name__}: {e}")
+                    import traceback
+                    traceback.print_exc()
+                    raise  # Let Spark retry the micro-batch
 
     def close(self, error):
         """Report completion and close stream."""
         try:
             if hasattr(self, "stream"):
+                # Blocks until all remaining records are flushed to Zerobus
                 self.stream.close()
 
             if error:
@@ -445,7 +464,7 @@ query = (
         )
     )
     .option("checkpointLocation", checkpoint_location)
-    .trigger(availableNow=True)
+    .trigger(realTime="5 minutes")
     .start()
 )
 
